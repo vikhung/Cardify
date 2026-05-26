@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth (NextAuth v5 required tables) ──────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  passwordHash  String?
+  preferredLang String    @default("EN")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts        Account[]
+  sessions        Session[]
+  vocabulary      UserVocabulary[]
+  studySessions   StudySession[]
+  srsRecords      SRSRecord[]
+  achievements    UserAchievement[]
+  streakData      StreakData?
+  cardReviews     CardReview[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Vocabulary Core ─────────────────────────────────────────────────────────
+
+model Word {
+  id           String   @id @default(cuid())
+  term         String
+  reading      String?
+  language     String   // "EN" | "JA"
+  definition   String
+  partOfSpeech String?
+  createdAt    DateTime @default(now())
+
+  examples     WordExample[]
+  translations WordTranslation[]
+  tags         WordTag[]
+  setWords     WordSetWord[]
+  userVocab    UserVocabulary[]
+
+  @@unique([term, language])
+  @@index([language])
+}
+
+model WordExample {
+  id          String  @id @default(cuid())
+  wordId      String
+  sentence    String
+  translation String?
+
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+}
+
+model WordTranslation {
+  id          String @id @default(cuid())
+  wordId      String
+  targetLang  String
+  translation String
+
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@unique([wordId, targetLang])
+}
+
+model WordTag {
+  id     String @id @default(cuid())
+  wordId String
+  tag    String
+
+  word Word @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@index([tag])
+}
+
+// ─── Word Sets / Series ───────────────────────────────────────────────────────
+
+model WordSet {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  nameEn      String
+  nameJa      String
+  description String?
+  emoji       String?
+  language    String  // "EN" | "JA" | "BOTH"
+  isOfficial  Boolean @default(true)
+  creatorId   String?
+
+  words     WordSetWord[]
+  createdAt DateTime @default(now())
+}
+
+model WordSetWord {
+  id       String @id @default(cuid())
+  setId    String
+  wordId   String
+  position Int
+
+  set  WordSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  word Word    @relation(fields: [wordId], references: [id], onDelete: Cascade)
+
+  @@unique([setId, wordId])
+}
+
+// ─── User Vocabulary ──────────────────────────────────────────────────────────
+
+model UserVocabulary {
+  id            String   @id @default(cuid())
+  userId        String
+  wordId        String?
+  customTerm    String?
+  customDef     String?
+  customReading String?
+  language      String   // "EN" | "JA"
+  notes         String?
+  mnemonic      String?
+  createdAt     DateTime @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  word      Word?      @relation(fields: [wordId], references: [id])
+  srsRecord SRSRecord?
+  reviews   CardReview[]
+
+  @@unique([userId, wordId])
+  @@index([userId])
+}
+
+// ─── Spaced Repetition (SM-2) ─────────────────────────────────────────────────
+
+model SRSRecord {
+  id             String    @id @default(cuid())
+  userId         String
+  userVocabId    String    @unique
+  easeFactor     Float     @default(2.5)
+  interval       Int       @default(0)
+  repetitions    Int       @default(0)
+  dueDate        DateTime  @default(now())
+  lastReviewedAt DateTime?
+  totalReviews   Int       @default(0)
+  correctReviews Int       @default(0)
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userVocab UserVocabulary @relation(fields: [userVocabId], references: [id], onDelete: Cascade)
+
+  @@index([userId, dueDate])
+}
+
+// ─── Study Sessions ───────────────────────────────────────────────────────────
+
+model StudySession {
+  id           String    @id @default(cuid())
+  userId       String
+  mode         String    // "FLASHCARD" | "MULTIPLE_CHOICE" | "TYPING" | "MATCHING" | "LISTENING" | "FILL_BLANK" | "CHALLENGE"
+  language     String
+  wordSetId    String?
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  cardsStudied Int       @default(0)
+  correctCount Int       @default(0)
+  xpEarned     Int       @default(0)
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews CardReview[]
+}
+
+model CardReview {
+  id             String   @id @default(cuid())
+  sessionId      String
+  userId         String
+  userVocabId    String
+  rating         String   // "AGAIN" | "HARD" | "GOOD" | "EASY"
+  responseTimeMs Int?
+  createdAt      DateTime @default(now())
+
+  session   StudySession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userVocab UserVocabulary @relation(fields: [userVocabId], references: [id], onDelete: Cascade)
+}
+
+// ─── Achievements ─────────────────────────────────────────────────────────────
+
+model Achievement {
+  id        String @id @default(cuid())
+  slug      String @unique
+  nameEn    String
+  nameJa    String
+  descEn    String
+  descJa    String
+  icon      String
+  xpReward  Int    @default(0)
+  category  String // "STREAK" | "VOCABULARY" | "STUDY_SESSIONS" | "ACCURACY" | "GAMES" | "SPECIAL"
+  threshold Int    @default(0)
+
+  users UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+  seen          Boolean  @default(false)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+}
+
+// ─── Streak & XP ─────────────────────────────────────────────────────────────
+
+model StreakData {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastStudyDate DateTime?
+  totalXP       Int       @default(0)
+  level         Int       @default(1)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
