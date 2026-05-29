@@ -15,18 +15,56 @@ model User {
   name          String?
   image         String?
   passwordHash  String?
-  preferredLang String    @default("EN")
+  preferredLang String    @default("JA")
+  jlptLevel     String    @default("N5")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts        Account[]
-  sessions        Session[]
-  vocabulary      UserVocabulary[]
-  studySessions   StudySession[]
-  srsRecords      SRSRecord[]
-  achievements    UserAchievement[]
-  streakData      StreakData?
-  cardReviews     CardReview[]
+  accounts          Account[]
+  sessions          Session[]
+  vocabulary        UserVocabulary[]
+  studySessions     StudySession[]
+  srsRecords        SRSRecord[]
+  achievements      UserAchievement[]
+  streakData        StreakData?
+  cardReviews       CardReview[]
+  dailyWordSessions DailyWordSession[]
+  passkeys          Passkey[]
+}
+
+model Passkey {
+  id           String   @id @default(cuid())
+  credentialId String   @unique
+  publicKey    String
+  counter      Int      @default(0)
+  deviceType   String
+  backedUp     Boolean  @default(false)
+  transports   String?
+  userId       String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model WebAuthnChallenge {
+  id        String   @id @default(cuid())
+  challenge String   @unique
+  userId    String?
+  email     String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model DailyWordSession {
+  id      String @id @default(cuid())
+  userId  String
+  date    String // "YYYY-MM-DD"
+  level   String // "N5" | "N4" | "N3" | "N2" | "N1"
+  wordIds String // JSON array of word indices
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
 }
 
 model Account {

@@ -35,19 +35,17 @@ interface Props {
 export default function VocabularyList({ initialVocab }: Props) {
   const router = useRouter();
   const [vocab, setVocab] = useState(initialVocab);
-  const [filter, setFilter] = useState<"ALL" | "EN" | "JA">("ALL");
   const [search, setSearch] = useState("");
 
   const filtered = vocab.filter((v) => {
     const term = v.word?.term ?? v.customTerm ?? "";
-    const matchLang = filter === "ALL" || v.language === filter;
     const matchSearch =
       !search ||
       term.toLowerCase().includes(search.toLowerCase()) ||
       (v.word?.definition ?? v.customDef ?? "")
         .toLowerCase()
         .includes(search.toLowerCase());
-    return matchLang && matchSearch;
+    return matchSearch;
   });
 
   async function handleDelete(id: string) {
@@ -72,29 +70,14 @@ export default function VocabularyList({ initialVocab }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex gap-3 flex-wrap">
-        <input
-          type="search"
-          placeholder="搜尋單字..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 min-w-48 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-        {(["ALL", "EN", "JA"] as const).map((l) => (
-          <button
-            key={l}
-            onClick={() => setFilter(l)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              filter === l
-                ? "bg-indigo-600 text-white"
-                : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600"
-            }`}
-          >
-            {l === "ALL" ? "全部" : l === "EN" ? "英文" : "日文"}
-          </button>
-        ))}
-      </div>
+      {/* Search */}
+      <input
+        type="search"
+        placeholder="搜尋單字或定義..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
 
       {filtered.length === 0 && (
         <div className="text-center py-12 text-slate-400 dark:text-slate-500">
